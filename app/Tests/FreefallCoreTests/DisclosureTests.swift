@@ -52,6 +52,17 @@ import Testing
             .contains("to Anthropic and Google"))
     }
 
+    @Test func aCascadeLiveServerIsAlwaysNamedEvenWithLocalVoice() {
+        #expect(Disclosure.recipients(provider: "Anthropic", liveProvider: "cascade:holo4-27b", openAIKey: false, voiceLocal: true)
+            == ["Anthropic", "your own Live model server"])
+        #expect(Disclosure.recipients(provider: "Anthropic", liveProvider: "cascade:holo4-27b", openAIKey: false,
+                                      voiceLocal: true, cascadeBaseURL: "http://127.0.0.1:8000/v1")
+            == ["Anthropic", "your own Live model server"])
+        #expect(Disclosure.recipients(provider: "Anthropic", liveProvider: "cascade:holo4-27b", openAIKey: false,
+                                      cascadeBaseURL: "https://h200.lan/v1")
+            == ["Anthropic", "your own Live model server at h200.lan"])
+    }
+
     @Test func localVoiceAndMemoryBothShow() {
         let both = Disclosure.firstRun(recipients: ["OpenAI"], voiceLocal: true, memoryOn: true)
         #expect(both == "Freefall sends your screen and the text of the app you are using to OpenAI, while it is running. Your voice stays on this Mac. "

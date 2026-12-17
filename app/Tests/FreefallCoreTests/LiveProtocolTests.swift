@@ -42,6 +42,13 @@ import Testing
         #expect(LiveProviders.forApp("gemini-live:gemini-4-live") == "gemini-live:gemini-4-live")
     }
 
+    @Test func appStartsTheCascadeBackendAndKnowsItKeepsTheVoiceHere() {
+        #expect(LiveProviders.forApp("cascade:holo4-27b") == "cascade:holo4-27b")
+        #expect(LiveProviders.audioStaysLocal("cascade:holo4-27b"))
+        #expect(!LiveProviders.audioStaysLocal("gemini-live:gemini-4-live"))
+        #expect(!LiveProviders.audioStaysLocal(nil))
+    }
+
     @Test func readsTheSpeechModelTool() {
         let s = LocalSpeechModel.status(line: "whisper:turbo missing")
         #expect(s?.id == "whisper:turbo" && s?.state == .missing)

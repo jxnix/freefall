@@ -1309,7 +1309,7 @@ class Session:
         return self.owner or getattr(self.cfg, "drive_allowed", False) is True
 
     async def live_start(self, provider=None, speak=False):
-        from ..live import LiveAgent, ProviderGrounder, Resolver, make_backend
+        from ..live import LiveAgent, ProviderGrounder, Resolver, audio_stays_local, make_backend
 
         if self.live is not None or self.guard_tripped():
             return
@@ -1326,9 +1326,11 @@ class Session:
                 log(f"refused live.start: {exc}")
                 await self.emit("live.state", on=False, provider=redact(provider[:256]), error=str(exc))
                 raise LiveStartError(str(exc)) from None
-        if voice_stays_local(cfg) and split_spec(spec)[0] != "fake":
+        if voice_stays_local(cfg) and not audio_stays_local(spec, cfg):
             # Live streams the microphone to its model; "voice stays on this
             # Mac" (stt = whisper-local) rules that out, so refuse in code.
+            # A backend that transcribes on this computer (cascade) sends no
+            # audio and may run.
             await self.emit(
                 "live.state",
                 on=False,

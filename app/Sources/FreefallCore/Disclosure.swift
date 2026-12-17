@@ -59,13 +59,19 @@ public enum Disclosure {
     /// this Mac (`session.created.voice_local`). It refuses Live, so no voice
     /// goes to the Live model's company and it is not named. OpenAI stays
     /// named with its key saved: the safety check still uses it.
+    /// `cascadeBaseURL`: where a cascade Live backend's planner runs. It gets
+    /// screen frames and transcripts (never audio) whatever `voiceLocal` says,
+    /// so it is always named while Live is on.
     public static func recipients(provider: String, model: String? = nil, liveProvider: String?, openAIKey: Bool,
-                                  localBaseURL: String? = nil, voiceLocal: Bool = false) -> [String] {
+                                  localBaseURL: String? = nil, voiceLocal: Bool = false,
+                                  cascadeBaseURL: String? = nil) -> [String] {
         var out: [String] = []
         func add(_ name: String?) { if let name, !out.contains(name) { out.append(name) } }
         add(plannerName(provider: provider, model: model))
         if BrainLaunch.provider(named: provider).vendor == "ollama" { add(localServer(baseURL: localBaseURL)) }
-        if !voiceLocal, let live = liveProvider, let vendor = live.split(separator: ":").first {
+        if LiveProviders.audioStaysLocal(liveProvider) {
+            add(liveServer(baseURL: cascadeBaseURL))
+        } else if !voiceLocal, let live = liveProvider, let vendor = live.split(separator: ":").first {
             add(company(vendor: String(vendor)))
         }
         if openAIKey { add("OpenAI") }
@@ -87,6 +93,16 @@ public enum Disclosure {
         guard let raw = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
         guard let host = URL(string: raw)?.host, !host.isEmpty else { return "the Ollama server at \(raw)" }
         return isLoopback(host: host) ? nil : "the Ollama server at \(host)"
+    }
+
+    /// A cascade Live planner, named by where it runs: a loopback address may
+    /// still be a tunnel to another machine, so it is always listed.
+    public static func liveServer(baseURL: String?) -> String {
+        let raw = baseURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard let host = URL(string: raw)?.host, !host.isEmpty, !isLoopback(host: host) else {
+            return "your own Live model server"
+        }
+        return "your own Live model server at \(host)"
     }
 
     /// The Ollama base URL the brain the app starts will use: the

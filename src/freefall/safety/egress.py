@@ -33,7 +33,9 @@ OFFLINE_DECIDERS = frozenset({"local", "heuristic", "none", "fake"})
 OFFLINE_PROVIDERS = frozenset({"fake"})
 # Vendors that talk to a server the user runs: local only when its configured
 # address is loopback (Config.base_url, which the user config sets).
-SELF_HOSTED = frozenset({"openai-compatible", "ollama", "lmstudio", "vllm", "nemotron"})
+# `cascade` is the Live backend that sends transcripts and frames to such a
+# server (live/cascade.py, base_urls.cascade).
+SELF_HOSTED = frozenset({"openai-compatible", "ollama", "lmstudio", "vllm", "nemotron", "cascade"})
 
 
 def _loopback_server(cfg: Config, vendor: str) -> bool:

@@ -140,7 +140,17 @@ public struct SessionCreate: Codable, Equatable, Sendable {
 /// the offline fake stay reachable from `freefall-client` for development only.
 public enum LiveProviders {
     public static let appDefault = "gemini-live:gemini-4-live"
-    public static let appVendors: Set<String> = ["gemini-live", "gemini", "openai-realtime", "realtime", "openai"]
+    public static let appVendors: Set<String> = ["gemini-live", "gemini", "openai-realtime", "realtime", "openai", "cascade"]
+
+    /// Backends that transcribe on this Mac and send only text and frames
+    /// (src/freefall/live/cascade.py): Live may run while the voice stays on this Mac.
+    public static let audioLocalVendors: Set<String> = ["cascade"]
+
+    /// True when `spec`'s backend keeps the microphone on this Mac.
+    public static func audioStaysLocal(_ spec: String?) -> Bool {
+        guard let vendor = spec?.split(separator: ":").first.map({ $0.lowercased() }) else { return false }
+        return audioLocalVendors.contains(vendor)
+    }
 
     /// `spec` when the app may use it, else the default.
     public static func forApp(_ spec: String?) -> String {

@@ -205,6 +205,39 @@ Turn it on with **Live** in the app's popover, or headless with `app/build/freef
 
 Live mode is a preview. Results with real models are still being measured, and the OpenAI Realtime backend has not been run against the live API yet.
 
+### Live mode on your own GPU (cascade)
+
+`live_provider = "cascade:<model>"` runs Live with your voice kept on this Mac: speech-to-text runs here (Parakeet, Canary or Whisper), and only the transcript and the screen go to a planner you host, any OpenAI-compatible chat-completions server with function calling and image input (vLLM, SGLang). It works while "Voice stays on this Mac" is on. Turn taking, barge-in (talking while it answers cancels the answer) and "click *that* one" (the frame from when you said it goes with the turn) are handled here; see `src/freefall/live/cascade.py`.
+
+On the GPU machine (example: Holo4-27B, a computer-use model, on two GPUs; the port is bound to loopback so only the tunnel reaches it):
+
+```bash
+hf download Hcompany/Holo4-27B --local-dir /models/holo4-27b
+docker run -d --gpus '"device=0,1"' --ipc=host -p 127.0.0.1:8000:8000 -v /models:/models \
+  vllm/vllm-openai:latest /models/holo4-27b --served-model-name holo4-27b \
+  --tensor-parallel-size 2 --max-model-len 65536 --enable-prefix-caching \
+  --enable-auto-tool-choice --tool-call-parser qwen3_coder   # Qwen-family parser; check your model's card
+```
+
+On the Mac:
+
+```bash
+ssh -N -L 8000:127.0.0.1:8000 gpu-box          # keep it up with autossh or a launchd agent
+.venv/bin/freefall speech-model install parakeet:v3
+```
+
+`~/.config/freefall/config.toml` (not `./freefall.toml`, which may not reroute where frames go):
+
+```toml
+stt           = "parakeet:v3"
+live_provider = "cascade:holo4-27b"
+
+[base_urls]
+cascade = "http://127.0.0.1:8000/v1"   # the default; the SSH tunnel's local end
+```
+
+In the app, pick it with `defaults write ai.freefall.app liveProvider cascade:holo4-27b`, then turn Live on. The disclosure names "your own Live model server" whenever Live is on: a loopback address can be a tunnel to another machine. Thinking is off for Live replies (`chat_template_kwargs.enable_thinking = false`) unless `reasoning_effort` is set. An optional bearer key is read from `FREEFALL_CASCADE_API_KEY`.
+
 ## The macOS app
 
 <p align="center">

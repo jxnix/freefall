@@ -465,6 +465,8 @@ final class AppState: ObservableObject {
     /// The voice is set to stay on this Mac: the Whisper server or a speech
     /// model downloaded in Settings > Voice. Live, which streams the mic, stays off.
     var voiceKeptLocal: Bool { voiceLocal || !speechModel.isEmpty }
+    /// The chosen Live backend transcribes on this Mac (cascade) and sends no audio.
+    var liveKeepsAudioLocal: Bool { LiveProviders.audioStaysLocal(LiveProviders.forApp(liveProvider)) }
     var brainArguments: [String] { BrainLaunch.Voice(local: voiceLocal, language: voiceLanguage, model: speechModel).serveArguments }
 
     /// What the connected brain says about its speech-to-text
@@ -477,10 +479,11 @@ final class AppState: ObservableObject {
     var voiceStaysLocal: Bool { BrainLaunch.Voice.staysLocal(brainReported: brainReportsVoiceLocal) }
 
     /// "Voice stays on this Mac" turned on or off: Live streams the microphone
-    /// to its model, so turning it on ends Live; then restart our brain.
+    /// to its model, so turning it on ends Live (unless the Live backend
+    /// transcribes on this Mac); then restart our brain.
     func setVoiceLocal(_ on: Bool) {
         voiceLocal = on
-        if on && live { endLive(notify: true) }
+        if on && live && !liveKeepsAudioLocal { endLive(notify: true) }
         brainSettingsChanged()
     }
 
@@ -492,7 +495,7 @@ final class AppState: ObservableObject {
     func recipients(includeLive: Bool) -> [String] {
         Disclosure.recipients(provider: provider, model: model, liveProvider: includeLive ? LiveProviders.forApp(liveProvider) : nil,
                               openAIKey: KeychainStore.has(account: "OPENAI_API_KEY"), localBaseURL: localBaseURL,
-                              voiceLocal: voiceStaysLocal)
+                              voiceLocal: voiceStaysLocal, cascadeBaseURL: brainBaseURL(vendor: "cascade"))
     }
 
     /// Where the Local (Ollama) model runs, as the brain will read it.
@@ -795,8 +798,9 @@ final class AppState: ObservableObject {
                 self.reconnectAttempt = 0
                 self.notify(.reconnected, state: .done)
             }
-            // A reconnect keeps Live on, unless the voice now stays on this Mac.
-            if self.live && !self.voiceKeptLocal && !self.voiceStaysLocal {
+            // A reconnect keeps Live on, unless the voice now stays on this Mac
+            // and the Live backend would stream it.
+            if self.live && (self.liveKeepsAudioLocal || (!self.voiceKeptLocal && !self.voiceStaysLocal)) {
                 s.startLive(provider: LiveProviders.forApp(self.liveProvider))
             } else if self.live {
                 self.endLive(notify: false)
@@ -1037,7 +1041,8 @@ final class AppState: ObservableObject {
         if !on { wantsLive = false; endLive(notify: true); return }
         // Live streams the mic to its model: refused while the voice stays on
         // this Mac (the brain refuses it too), before asking for any consent.
-        if voiceKeptLocal || voiceStaysLocal {
+        // A cascade backend transcribes here and sends no audio, so it may run.
+        if (voiceKeptLocal || voiceStaysLocal) && !liveKeepsAudioLocal {
             wantsLive = false
             overlay.model.showError("Voice stays on this Mac: Live is off")
             return
